@@ -37,6 +37,9 @@ test-file:
 dev:
 	poetry run fastapi dev app/main.py
 
+prod:
+	poetry run uvicorn --env-file .env.prod app.main:app
+
 run:
 	make dev
 
