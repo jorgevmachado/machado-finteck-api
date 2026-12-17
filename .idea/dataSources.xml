@@ -8,5 +8,12 @@
       <jdbc-url>jdbc:postgresql://localhost:5432/machadoFintech</jdbc-url>
       <working-dir>$ProjectFileDir$</working-dir>
     </data-source>
+    <data-source source="LOCAL" name="neon-machado-fintech" uuid="b71d582a-fa03-48ac-86a8-e7eaedabe488">
+      <driver-ref>postgresql</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>org.postgresql.Driver</jdbc-driver>
+      <jdbc-url>jdbc:postgresql://ep-rough-recipe-b6clq8va.c-2.sa-east-1.aws.neon.tech:5432/machadoFintechDB</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
   </component>
 </project>
