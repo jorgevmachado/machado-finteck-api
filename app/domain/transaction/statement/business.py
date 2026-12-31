@@ -98,7 +98,7 @@ def shift_occurrences_back(
         return target - timedelta(days=steps * interval * 7)
     months = steps * interval * (12 if unit == TransactionFrequencyUnitEnum.YEAR else 1)
     shifted = _month_at(target, -months, target.day)
-    if shifted is None:
+    if shifted is None:  # pragma: no cover - defensivo: `steps > 0` só anda para trás
         raise ValueError("Series start date is out of range")
     return shifted
 

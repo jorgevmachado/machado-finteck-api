@@ -20,6 +20,7 @@ from app.domain.receipt.rules.schema import (
     ReceiptRulesUpdateSchema,
 )
 from app.domain.receipt.rules.service import ReceiptRulesService
+from app.domain.institution.service import InstitutionService
 from app.models import ReceiptFieldRule, ReceiptIdentificationRule, utcnow
 
 pytestmark = pytest.mark.asyncio
@@ -458,3 +459,17 @@ async def test_invalid_persisted_rule_and_engine_failures_are_explicit(
     with pytest.raises(HTTPException) as caught:
         await service.find_profile(profile.id, user)
     assert caught.value.status_code == 500
+
+
+def test_institution_service_is_built_lazily_from_the_repository_session():
+    """A property existe para não quebrar repositórios sem sessão (testes).
+
+    Ela só é construída no primeiro acesso, então o construtor continua barato.
+    """
+    session = SimpleNamespace()
+    instance = ReceiptRulesService(SimpleNamespace(session=session))
+
+    built = instance.institution_service
+
+    assert isinstance(built, InstitutionService)
+    assert built.repository.session is session

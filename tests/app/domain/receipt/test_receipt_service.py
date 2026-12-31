@@ -926,3 +926,48 @@ async def test_confirm_does_not_invalidate_caches_when_the_commit_fails(
     service.transaction_service._invalidate_cache.assert_not_awaited()
     service.series_service._invalidate_cache.assert_not_awaited()
     service.scheduled_service._invalidate_cache.assert_not_awaited()
+
+
+async def test_confirm_rejects_an_occurrence_date_outside_the_series(
+    confirmation_service, receipt, user, confirm_payload
+):
+    """RECURRING com data que não é ocorrência da série não pode virar parcela.
+
+    Sem o índice a confirmação não sabe qual parcela substituir, então recusa em
+    vez de criar uma ocorrência órfã.
+    """
+    service = confirmation_service
+    confirm_payload.transaction_kind = "RECURRING"
+    confirm_payload.frequency_unit = "MONTH"
+    confirm_payload.frequency_interval = 1
+    # Dia 15 não é o dia da série (10), então não há ocorrência para essa data.
+    confirm_payload.expected_on = date(2026, 1, 15)
+    service.series_service.resolve_open_series.return_value = SimpleNamespace(
+        id=uuid4(),
+        account_id=uuid4(),
+        name="Netflix",
+        value=Decimal("55.90"),
+        direction="OUT",
+        kind="OPEN",
+        start_date=date(2026, 1, 10),
+        end_date=None,
+        frequency_unit="MONTH",
+        frequency_interval=1,
+        week_day=None,
+        day_of_month=10,
+        month=None,
+        installments=None,
+        note=None,
+        subcategory_id=None,
+        category_id=None,
+        category_name=None,
+        subcategory=None,
+        credit_card=None,
+    )
+
+    with pytest.raises(HTTPException) as caught:
+        await service.confirm(receipt.id, user, confirm_payload)
+
+    assert caught.value.status_code == 422
+    assert "not part of the series" in caught.value.detail
+    service.scheduled_service.add_owned.assert_not_awaited()

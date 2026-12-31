@@ -239,3 +239,19 @@ async def test_factory_builds_scheduled_repository(transaction_session):
     service = ScheduledTransactionService.from_session(transaction_session)
     assert service.repository.session is transaction_session
     assert service.repository.model.__name__ == "ScheduledTransaction"
+
+
+async def test_delete_occurrence_removes_inside_the_callers_transaction(
+    scheduled_service, scheduled_repository, scheduled_entity, user
+):
+    """A confirmação de recibo substitui a ocorrência efetivada.
+
+    Ela precisa sumir antes da nova ser gravada, para sobrar uma por data. O
+    método não abre transação própria: quem chama já está numa.
+    """
+    await scheduled_service.delete_occurrence(user=user, occurrence=scheduled_entity)
+
+    scheduled_repository.delete.assert_awaited_once_with(
+        scheduled_entity, user_id=user.id
+    )
+    scheduled_repository.transaction.assert_not_called()

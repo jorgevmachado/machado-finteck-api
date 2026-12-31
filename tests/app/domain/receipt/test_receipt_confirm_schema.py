@@ -179,3 +179,30 @@ def test_update_payload_stays_free_of_confirmation_fields():
     assert "account_id" not in ReceiptUpdateSchema.model_fields
     assert "transaction_kind" not in ReceiptUpdateSchema.model_fields
     assert payload.payment_date == date(2026, 11, 10)
+
+
+def test_recurring_with_a_valid_interval_is_accepted(confirm_payload):
+    """Fecha o caminho feliz do ramo RECURRING (o `return self` dele)."""
+    payload = ReceiptConfirmSchema.model_validate(
+        confirm_payload
+        | {
+            "transaction_kind": "RECURRING",
+            "frequency_unit": "MONTH",
+            "frequency_interval": 2,
+        }
+    )
+
+    assert payload.transaction_kind == "RECURRING"
+    assert payload.frequency_interval == 2
+
+
+@pytest.mark.parametrize("name", ["", "   "])
+def test_name_cannot_be_blank(confirm_payload, name):
+    with pytest.raises(ValidationError, match="Field cannot be empty"):
+        ReceiptConfirmSchema.model_validate(confirm_payload | {"name": name})
+
+
+@pytest.mark.parametrize("field", ["payer", "beneficiary", "source_institution"])
+def test_required_text_fields_cannot_be_blank(confirm_payload, field):
+    with pytest.raises(ValidationError, match="Field cannot be empty"):
+        ReceiptConfirmSchema.model_validate(confirm_payload | {field: "  "})

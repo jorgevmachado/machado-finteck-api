@@ -3,9 +3,19 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from uuid import UUID, uuid4
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, Enum as SAEnum, Boolean
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    Enum as SAEnum,
+    ForeignKey,
+    Numeric,
+    String,
+    Text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database.base import table_registry, default_lazy
@@ -62,6 +72,24 @@ class Account:
         Boolean,
         nullable=False,
         default=True,
+    )
+
+    # Data a partir da qual `initial_balance` vale. Nula junto com um saldo
+    # inicial preenchido é rejeitado no schema: sem data não há como decidir se
+    # o valor entra na abertura de um período anterior.
+    initial_balance_on: Mapped[date | None] = mapped_column(
+        Date,
+        nullable=True,
+        default=None,
+    )
+    # Saldo que a conta já tinha antes da primeira transação registrada. A soma
+    # de tudo antes de um período é a abertura daquele período; zero é o padrão
+    # para quem nunca informou nada.
+    initial_balance: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2),
+        nullable=False,
+        default=Decimal("0.00"),
+        server_default="0",
     )
 
     # Auto-generated / server-managed — excluded from __init__

@@ -3,7 +3,7 @@ from typing import Annotated
 from uuid import UUID
 from http import HTTPStatus
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
@@ -14,6 +14,8 @@ from app.domain.account.schema import (
     AccountCreateSchema,
     AccountUpdateSchema,
     AccountSeedSchema,
+    BalanceFilterSchema,
+    BalanceSummarySchema,
 )
 from app.domain.account.service import AccountService
 from app.models import AccountTypeEnum, User
@@ -86,6 +88,24 @@ async def list_all(
 @router.post("/seed", response_model=AccountSeedSchema, status_code=HTTPStatus.OK)
 async def seed(service: Service, current_user: CurrentUser) -> AccountSeedSchema:
     return await service.seed_defaults(user=current_user)
+
+
+@router.get(
+    "/balance",
+    response_model=BalanceSummarySchema,
+    status_code=HTTPStatus.OK,
+)
+async def balance(
+    service: Service,
+    current_user: CurrentUser,
+    page_filter: Annotated[BalanceFilterSchema, Query()],
+) -> BalanceSummarySchema:
+    """Saldo acumulado por conta, somando o histórico efetivado até o período.
+
+    Declarado antes de `/{account_id}`: caso contrário `balance` seria lido como
+    um UUID e a rota devolveria 422.
+    """
+    return await service.balance(user=current_user, page_filter=page_filter)
 
 
 @router.get("/{account_id}", response_model=AccountSchema, status_code=HTTPStatus.OK)
