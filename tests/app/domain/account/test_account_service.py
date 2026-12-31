@@ -1,3 +1,6 @@
+from datetime import date
+from decimal import Decimal
+from http import HTTPStatus
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
@@ -275,3 +278,74 @@ async def test_build_entity_rejects_non_bool_is_active(service, user):
 async def test_normalize_rejects_non_string_name(service, user):
     with pytest.raises(ValueError, match="name must be a string"):
         await service._normalize({"name": 123}, user)
+
+
+class TestInitialBalancePairOnUpdate:
+    """O par saldo/data é validado contra o que já está gravado.
+
+    Um update parcial pode trazer só um dos dois campos, então o schema não tem
+    como decidir sozinho.
+    """
+
+    async def _stored(self, service, user, **overrides):
+        payload = AccountCreateSchema(
+            **{
+                **_valid_data(),
+                "initial_balance": Decimal("1000.00"),
+                "initial_balance_on": date(2026, 1, 1),
+                **overrides,
+            }
+        )
+        return await service.create(user, payload)
+
+    async def test_accepts_an_update_that_keeps_the_pair_consistent(
+        self, service, user
+    ):
+        entity = await self._stored(service, user)
+
+        result = await service.update(
+            entity.id,
+            AccountUpdateSchema(initial_balance=Decimal("500.00")),
+            user,
+        )
+
+        assert isinstance(result, Message)
+
+    async def test_rejects_zeroing_the_balance_while_keeping_the_date(
+        self, service, user
+    ):
+        entity = await self._stored(service, user)
+
+        with pytest.raises(HTTPException) as error:
+            await service.update(
+                entity.id,
+                AccountUpdateSchema(initial_balance=Decimal("0")),
+                user,
+            )
+
+        assert error.value.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
+
+    async def test_rejects_dropping_the_date_while_keeping_the_balance(
+        self, service, user
+    ):
+        entity = await self._stored(service, user)
+
+        with pytest.raises(HTTPException) as error:
+            await service.update(
+                entity.id,
+                AccountUpdateSchema(initial_balance_on=None),
+                user,
+            )
+
+        assert error.value.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
+
+    async def test_skips_the_check_when_neither_field_is_sent(self, service, user):
+        entity = await self._stored(service, user)
+
+        result = await service.update(
+            entity.id,
+            AccountUpdateSchema(name="Renomeada"),
+            user,
+        )
+
+        assert isinstance(result, Message)

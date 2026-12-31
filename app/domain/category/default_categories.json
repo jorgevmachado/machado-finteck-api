@@ -155,5 +155,31 @@
       {"name": "Imposto de Renda", "icon": "document", "color": "#607D8B", "order": 3},
       {"name": "Taxas Diversas", "icon": "receipt", "color": "#607D8B", "order": 4}
     ]
+  },
+  {
+    "name": "Associações e Atividades",
+    "icon": "users",
+    "color": "#9C27B0",
+    "subcategories": [
+      {"name": "Maçonaria", "icon": "key", "color": "#9C27B0", "order": 1}
+    ]
+  },
+  {
+    "name": "Receitas",
+    "icon": "money-bill-wave",
+    "color": "#4CAF50",
+    "subcategories": [
+      {"name": "Salário", "icon": "briefcase", "color": "#4CAF50", "order": 1},
+      {"name": "Adiantamento salarial", "icon": "briefcase", "color": "#4CAF50", "order": 2},
+      {"name":  "Bônus e Participações", "icon": "gift", "color": "#4CAF50", "order": 3},
+      {"name":  "Horas Extras", "icon": "clock", "color": "#4CAF50", "order": 5},
+      {"name": "Freelance / Serviços", "icon": "laptop", "color": "#4CAF50", "order": 6},
+      {"name": "Trabalhos Extras", "icon": "briefcase", "color": "#4CAF50", "order": 7},
+      {"name": "Rendimentos de Investimentos", "icon": "chart-line", "color": "#4CAF50", "order": 8},
+      {"name": "Reembolsos", "icon": "hand-holding-dollar", "color": "#4CAF50", "order": 9},
+      {"name": "Presentes e Doações", "icon": "gift", "color": "#4CAF50", "order": 10},
+      {"name": "Outras Receitas", "icon": "coins", "color": "#4CAF50", "order": 11},
+      {"name": "Contribuições", "icon": "hand-holding", "color": "#4CAF50", "order": 12}
+    ]
   }
 ]

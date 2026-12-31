@@ -329,15 +329,19 @@ class TestCategoryServiceSeed:
     async def test_seeds_entire_catalog_with_one_commit_and_preserves_existing(
         repository, user, category_entity, transaction_state, success_log
     ):
+        catalog_size = len(load_default_categories())
         category_entity.is_active = False
-        repository.find_by_name.side_effect = [category_entity] + [None] * 13
+        # A primeira categoria já existe; as demais precisam ser criadas.
+        repository.find_by_name.side_effect = [category_entity] + [None] * (
+            catalog_size - 1
+        )
         success_log.side_effect = lambda *args, **kwargs: (
             transaction_state.events.append("success")
         )
 
         result = await CategoryService(repository).seed_defaults(user)
 
-        assert result.model_dump() == {"created": 13, "skipped": 1}
+        assert result.model_dump() == {"created": catalog_size - 1, "skipped": 1}
         repository.transaction.assert_called_once_with()
         assert transaction_state.events == ["begin", "commit", "success"]
         payloads = load_default_categories()
@@ -345,7 +349,7 @@ class TestCategoryServiceSeed:
             {"name": payload.name, "user_id": user.id} for payload in payloads
         ]
         entities = [call.kwargs["entity"] for call in repository.save.await_args_list]
-        assert len(entities) == 13
+        assert len(entities) == catalog_size - 1
         for entity, payload in zip(entities, payloads[1:], strict=True):
             assert entity.user_id == user.id
             assert entity.name == payload.name
@@ -368,11 +372,12 @@ class TestCategoryServiceSeed:
     async def test_repeated_seed_skips_every_existing_aggregate(
         repository, user, category_entity, success_log
     ):
+        catalog_size = len(load_default_categories())
         repository.find_by_name.return_value = category_entity
 
         result = await CategoryService(repository).seed_defaults(user)
 
-        assert result.model_dump() == {"created": 0, "skipped": 14}
+        assert result.model_dump() == {"created": 0, "skipped": catalog_size}
         repository.save.assert_not_awaited()
         assert success_log.call_args.kwargs["operation"] == "seed_defaults"
 

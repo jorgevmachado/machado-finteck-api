@@ -95,12 +95,15 @@ async def test_http_seed_all_defaults_repeatedly_and_preserve_owner_data(
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
     ) as client:
+        catalog = load_default_categories()
         result = await client.post("/categories/seed")
         assert result.status_code == 200
-        assert result.json() == {"created": 14, "skipped": 0}
+        assert result.json() == {"created": len(catalog), "skipped": 0}
         initial = (await client.get("/categories")).json()
-        assert len(initial) == 14
-        assert sum(len(item["subcategories"]) for item in initial) == 59
+        assert len(initial) == len(catalog)
+        assert sum(len(item["subcategories"]) for item in initial) == sum(
+            len(payload.subcategories) for payload in catalog
+        )
         by_name = {item["name"]: item for item in initial}
         for payload in load_default_categories():
             item = by_name[payload.name]
@@ -115,13 +118,13 @@ async def test_http_seed_all_defaults_repeatedly_and_preserve_owner_data(
             ]
             assert all(child["is_active"] for child in item["subcategories"])
         repeated = await client.post("/categories/seed")
-        assert repeated.json() == {"created": 0, "skipped": 14}
+        assert repeated.json() == {"created": 0, "skipped": len(catalog)}
         assert (await client.get("/categories")).json() == initial
 
         current_user = second_user
         result = await client.post("/categories/seed")
         assert result.status_code == 200
-        assert result.json() == {"created": 13, "skipped": 1}
+        assert result.json() == {"created": len(catalog) - 1, "skipped": 1}
         existing = (await client.get(f"/categories/{custom_id}")).json()
         assert existing["icon"] == "custom-home"
         assert existing["color"] == "#112233"
@@ -132,18 +135,18 @@ async def test_http_seed_all_defaults_repeatedly_and_preserve_owner_data(
         assert existing["subcategories"][0]["order"] == 5
         assert existing["subcategories"][0]["updated_at"] is None
         second_listing = (await client.get("/categories")).json()
-        assert len(second_listing) == 14
+        assert len(second_listing) == 16
         assert {item["id"] for item in second_listing}.isdisjoint(
             item["id"] for item in initial
         )
         assert (await client.post("/categories/seed")).json() == {
             "created": 0,
-            "skipped": 14,
+            "skipped": 16,
         }
         deleted = await client.delete(f"/categories/{custom_id}")
         assert deleted.status_code == 200
         replacement = await client.post("/categories/seed")
-        assert replacement.json() == {"created": 1, "skipped": 13}
+        assert replacement.json() == {"created": 1, "skipped": 15}
         assert (await client.get(f"/categories/{custom_id}")).status_code == 404
 
 

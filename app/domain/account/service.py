@@ -1,18 +1,23 @@
 from __future__ import annotations
 
 import logging
+from datetime import date
+from decimal import Decimal
 from http import HTTPStatus
 from uuid import UUID
 
 from fastapi import HTTPException
 
 from app.core.logging import LoggingParams
+from app.domain.account.business import account_balance, summarize
 from app.domain.account.repository import AccountRepository
 from app.domain.account.schema import (
     AccountSchema,
     AccountCreateSchema,
     AccountUpdateSchema,
     AccountSeedSchema,
+    BalanceFilterSchema,
+    BalanceSummarySchema,
 )
 from app.domain.account.seeds import load_seeds_accounts
 from app.models import Account, AccountTypeEnum, User
@@ -52,6 +57,8 @@ class AccountService(
         description = data.get("description")
         account_number = data.get("account_number")
         financial_institution = data.get("financial_institution")
+        initial_balance = data.get("initial_balance")
+        initial_balance_on = data.get("initial_balance_on")
         return Account(
             user_id=user_id,
             name=name,
@@ -67,6 +74,14 @@ class AccountService(
                 else None
             ),
             is_active=is_active,
+            initial_balance=(
+                initial_balance
+                if isinstance(initial_balance, Decimal)
+                else Decimal("0.00")
+            ),
+            initial_balance_on=(
+                initial_balance_on if isinstance(initial_balance_on, date) else None
+            ),
         )
 
     async def _normalize(
@@ -84,7 +99,57 @@ class AccountService(
                     status_code=HTTPStatus.CONFLICT,
                     detail="Account already exists",
                 )
+        if entity_id is not None:
+            await self._check_initial_balance_pair(data, user, entity_id)
         return data
+
+    async def _check_initial_balance_pair(
+        self, data: dict[str, object], user: User, entity_id: UUID
+    ) -> None:
+        """Valida o par saldo/data contra o que já está gravado.
+
+        Um update parcial pode trazer só um dos dois campos; nesse caso o outro
+        vem da entidade. Sem essa checagem o usuário conseguiria zerar o saldo
+        mantendo a data, ou trocar a data de um saldo inexistente.
+        """
+        if "initial_balance" not in data and "initial_balance_on" not in data:
+            return
+        stored = await self._get(entity_id, user)
+        balance = data.get("initial_balance", stored.initial_balance)
+        balance_on = data.get("initial_balance_on", stored.initial_balance_on)
+        if balance != 0 and balance_on is None:
+            raise HTTPException(
+                status_code=HTTPStatus.UNPROCESSABLE_CONTENT,
+                detail="initial_balance_on is required when initial_balance is not zero",
+            )
+        if balance == 0 and balance_on is not None:
+            raise HTTPException(
+                status_code=HTTPStatus.UNPROCESSABLE_CONTENT,
+                detail="initial_balance_on requires a non-zero initial_balance",
+            )
+
+    async def balance(
+        self, *, user: User, page_filter: BalanceFilterSchema
+    ) -> BalanceSummarySchema:
+        """Saldo por conta do período, calculado na leitura.
+
+        Nada é gravado: a abertura de um período é a soma do histórico
+        anterior, então corrigir uma transação antiga corrige todos os meses
+        seguintes sem recálculo.
+        """
+        async with self._operation("balance", user.username):
+            movements = await self.repository.balance_movements(
+                user_id=user.id, filters=page_filter
+            )
+            balances = [
+                account_balance(movement, page_filter.start_date)
+                for movement in movements
+            ]
+            return summarize(
+                balances,
+                start_date=page_filter.start_date,
+                end_date=page_filter.end_date,
+            )
 
     async def seed_defaults(self, user: User) -> AccountSeedSchema:
         async with self._operation("seed_defaults", user.username):

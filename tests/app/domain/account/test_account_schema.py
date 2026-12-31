@@ -1,3 +1,5 @@
+from datetime import date
+
 import pytest
 from pydantic import ValidationError
 
@@ -50,3 +52,57 @@ def test_create_rejects_null_is_active():
 def test_create_still_requires_name_and_type(payload):
     with pytest.raises(ValidationError):
         AccountCreateSchema.model_validate(payload)
+
+
+class TestInitialBalancePair:
+    def test_create_accepts_a_zero_balance_without_a_date(self):
+        schema = AccountCreateSchema.model_validate(
+            {"name": "Principal", "type": AccountTypeEnum.CASH}
+        )
+
+        assert schema.initial_balance == 0
+        assert schema.initial_balance_on is None
+
+    def test_create_accepts_a_balance_with_its_date(self):
+        schema = AccountCreateSchema.model_validate(
+            {
+                "name": "Principal",
+                "type": AccountTypeEnum.CASH,
+                "initial_balance": "1000.00",
+                "initial_balance_on": "2026-01-01",
+            }
+        )
+
+        assert schema.initial_balance == 1000
+        assert schema.initial_balance_on == date(2026, 1, 1)
+
+    def test_create_rejects_a_balance_without_a_date(self):
+        # Sem a data não há como decidir se o valor entra na abertura do período.
+        with pytest.raises(ValidationError):
+            AccountCreateSchema.model_validate(
+                {
+                    "name": "Principal",
+                    "type": AccountTypeEnum.CASH,
+                    "initial_balance": "1000.00",
+                }
+            )
+
+    def test_create_rejects_a_date_without_a_balance(self):
+        with pytest.raises(ValidationError):
+            AccountCreateSchema.model_validate(
+                {
+                    "name": "Principal",
+                    "type": AccountTypeEnum.CASH,
+                    "initial_balance_on": "2026-01-01",
+                }
+            )
+
+    def test_update_accepts_either_field_alone(self):
+        """O par é validado no service, contra o que já está gravado."""
+        only_balance = AccountUpdateSchema.model_validate({"initial_balance": "500.00"})
+        only_date = AccountUpdateSchema.model_validate(
+            {"initial_balance_on": "2026-01-01"}
+        )
+
+        assert only_balance.initial_balance == 500
+        assert only_date.initial_balance_on == date(2026, 1, 1)

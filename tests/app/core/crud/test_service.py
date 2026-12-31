@@ -11,6 +11,7 @@ from app.core.exceptions import handle_service_exception
 from app.shared.schemas import FilterPage, Message
 from app.shared.utils.string import to_snake_case
 from app.core.service import BaseService
+from app.models import utcnow
 from tests.app.core.crud.conftest import (
     Item,
     ItemCreate,
@@ -530,3 +531,20 @@ async def test_translation_hook_passthrough_for_untranslated_errors(service, use
     ):
         await translating.create(user, ItemCreate(name="No"))
     assert caught.value.status_code == 500
+
+
+async def test_update_extension_cannot_replace_managed_fields(service, records, user):
+    """`_prepare_update` é o gancho de extensão dos services.
+
+    Se ele devolver um campo server-managed, o `update` tem de recusar antes de
+    escrever — senão a extensão sobrescreveria `created_at`/`deleted_at`. O
+    `_operation` traduz o `ValueError` em 500, então é isso que se observa.
+    """
+    async def leaking(entity, data, user):
+        return {**data, "created_at": utcnow()}
+
+    with patch.object(service, "_prepare_update", side_effect=leaking):
+        with pytest.raises(HTTPException) as caught:
+            await service.update(records[0].id, ItemUpdate(name="Novo"), user)
+
+    assert caught.value.status_code == HTTPStatus.INTERNAL_SERVER_ERROR

@@ -115,3 +115,33 @@ def test_shift_back_then_index_round_trips_to_the_original_position():
     series = _series(start_date=start.isoformat())
 
     assert occurrence_index_at(series, target) == 3
+
+
+def test_occurrence_index_handles_a_weekly_series():
+    """O ramo WEEK mede a distância em dias, não em meses."""
+    series = _series(
+        frequency_unit="WEEK",
+        frequency_interval=1,
+        start_date="2026-01-05",
+        day_of_month=None,
+        week_day=1,
+        installments=None,
+        kind="OPEN",
+    )
+
+    # 05/01/2026 é uma segunda-feira; a terceira ocorrência cai em 19/01.
+    assert occurrence_index_at(series, date(2026, 1, 19)) == 3
+
+
+def test_occurrence_index_rejects_a_date_off_the_weekly_grid():
+    series = _series(
+        frequency_unit="WEEK",
+        frequency_interval=1,
+        start_date="2026-01-05",
+        day_of_month=None,
+        week_day=1,
+        installments=None,
+        kind="OPEN",
+    )
+
+    assert occurrence_index_at(series, date(2026, 1, 21)) is None
